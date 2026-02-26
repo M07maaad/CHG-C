@@ -1,8 +1,9 @@
 /*
-  APPLICATION STYLES (style.css) - VERSION 4.0 (Restored Line Style)
-  - Reverted to 'Stroke' based icons (Line Icons) for cleaner look
-  - Fixed Icon Aspect Ratio
-  - Optimized for readability
+  APPLICATION STYLES (style.css) - VERSION 4.1 (UI Refresh)
+  - Enhanced Glassmorphism borders and shadows
+  - Added navigation glow effects
+  - Improved typography weights
+  - Relaxed background animation
 */
 
 /* 1. Tailwind Base & Fonts */
@@ -99,13 +100,13 @@ body::before {
   background-color: var(--bg-blur-blob-1-light);
   top: -10%;
   left: -10%;
-  animation: moveBlob1 15s infinite alternate ease-in-out;
+  animation: moveBlob1 25s infinite alternate ease-in-out;
 }
 body::after {
   background-color: var(--bg-blur-blob-2-light);
   bottom: -10%;
   right: -10%;
-  animation: moveBlob2 18s infinite alternate ease-in-out;
+  animation: moveBlob2 30s infinite alternate ease-in-out;
 }
 body.dark {
   background-color: var(--bg-primary-dark);
@@ -225,10 +226,29 @@ body.dark .app-bottom-nav {
   color: var(--text-nav-idle);
   transition: all 0.2s ease-in-out;
   cursor: pointer;
+  position: relative;
 }
 body.dark .nav-button { color: var(--text-nav-idle-dark); }
-.nav-button.active { color: var(--text-nav-active); }
+.nav-button.active {
+  color: var(--text-nav-active);
+}
+.nav-button.active::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 40px;
+  height: 40px;
+  background: radial-gradient(circle, rgba(0, 188, 212, 0.15) 0%, transparent 70%);
+  border-radius: 50%;
+  z-index: -1;
+  pointer-events: none;
+}
 body.dark .nav-button.active { color: var(--text-nav-active-dark); }
+body.dark .nav-button.active::after {
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.15) 0%, transparent 70%);
+}
 .nav-button svg {
   width: 24px;
   height: 24px;
@@ -246,8 +266,8 @@ body.dark .nav-button.active { color: var(--text-nav-active-dark); }
 
 .tool-card {
   background: linear-gradient(135deg, rgba(0, 188, 212, 0.8), rgba(0, 151, 167, 0.8));
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 8px 20px rgba(0, 151, 167, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 8px 20px rgba(0, 151, 167, 0.15);
   border-radius: 1rem;
   padding: 1.5rem 1rem;
   display: flex;
@@ -266,12 +286,15 @@ body.dark .tool-card {
   box-shadow: var(--bg-card-shadow-dark);
 }
 .tool-card:hover {
-  transform: translateY(-6px) scale(1.03); 
-  box-shadow: 0 12px 30px rgba(0, 151, 167, 0.3);
+  transform: translateY(-5px) scale(1.02);
+  box-shadow: 0 15px 35px rgba(0, 151, 167, 0.25);
+  background: linear-gradient(135deg, rgba(0, 188, 212, 0.9), rgba(0, 151, 167, 0.9));
+  border-color: rgba(255, 255, 255, 0.5);
 }
 body.dark .tool-card:hover {
   box-shadow: 0 12px 30px rgba(34, 211, 238, 0.25);
   border-color: #22d3ee; 
+  background: var(--bg-card-dark);
 }
 
 /* *** ICONS (Restored Line Style) *** */
@@ -302,9 +325,10 @@ body.dark .tool-card svg { color: var(--text-card-icon-dark); }
 
 .tool-card-title {
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 700;
   color: #ffffff;
   line-height: 1.4;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.1);
 }
 body.dark .tool-card-title { color: var(--text-card-dark); }
 
