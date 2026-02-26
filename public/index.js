@@ -46,7 +46,8 @@ function getToolDisplayName(toolName) {
     'prophylaxis': 'Stress Ulcer Prophylaxis',
     'padua': 'Padua VTE Score',
     'iv_calc': 'IV Rate Calculator',
-    'renal': 'Renal Dosing (CrCl)'
+    'renal': 'Renal Dosing (CrCl)',
+    'gcs_score': 'Glasgow Coma Scale'
   };
   return titles[toolName] || toolName.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
 }
@@ -157,7 +158,14 @@ function formatLogResult(tool, result) {
   else if (tool === 'iv_calc') {
     html += createRow('Infusion Rate', `${result.rate} mL/hr`, true);
   }
-  // 6. Generic / Fallback
+  // 6. GCS Score
+  else if (tool === 'gcs_score') {
+     const isSevere = result.score <= 8;
+     html += createRow('Total Score', `${result.score}/15`, isSevere);
+     html += createRow('Severity', result.severity, isSevere);
+     html += createRow('Breakdown', `E${result.eye} V${result.verbal} M${result.motor}`);
+  }
+  // 7. Generic / Fallback
   else {
     for (const [key, value] of Object.entries(result)) {
        html += createRow(key.replace(/_/g, ' '), value);
@@ -460,6 +468,33 @@ function doConversion(val, from, to) {
   return val; 
 }
 
+// --- 5.7 GCS Score ---
+function calculateGCS(d) {
+  const score = d.eye + d.verbal + d.motor;
+  let severity = '';
+  let boxClass = 'result-box';
+
+  if (score <= 8) {
+    severity = 'Severe Head Injury';
+    boxClass = 'error-box';
+  } else if (score <= 12) {
+    severity = 'Moderate Head Injury';
+    // Use generic result box but maybe add some emphasis if needed
+  } else {
+    severity = 'Mild Head Injury';
+  }
+
+  return {
+    html: `<div class="${boxClass}">
+             <p class="result-title">GCS Score: ${score}/15</p>
+             <p class="font-bold text-lg">${severity}</p>
+             <p class="text-sm mt-2 opacity-75">Eye: ${d.eye} + Verbal: ${d.verbal} + Motor: ${d.motor}</p>
+             ${score <= 8 ? '<p class="text-xs mt-2 font-bold text-red-700">Coma / Airway Protection May Be Required</p>' : ''}
+           </div>`,
+    logData: { score, severity, eye: d.eye, verbal: d.verbal, motor: d.motor }
+  };
+}
+
 
 // ==========================================
 // SECTION 6: EVENT HANDLERS
@@ -634,7 +669,42 @@ function handleRenalInput() {
   }
 }
 
-// --- 6.5 History & Password ---
+// --- 6.5 GCS Handler ---
+async function handleGCSSubmit(e) {
+  e.preventDefault();
+  const resDiv = $('#gcs-result-area');
+  const btn = $('#gcs-calculate-btn');
+
+  try {
+    const d = {
+      eye: parseInt($('#gcs-eye').value),
+      verbal: parseInt($('#gcs-verbal').value),
+      motor: parseInt($('#gcs-motor').value)
+    };
+    const pName = $('#gcs-patientName').value;
+    const pId = $('#gcs-patientIdentifier').value;
+
+    if (!pName || !pId) throw new Error("Patient details required");
+
+    const result = calculateGCS(d);
+    resDiv.innerHTML = result.html;
+
+    // Disable button briefly
+    btn.disabled = true; btn.textContent = 'Saving...';
+
+    await saveLog('gcs_score', pName, pId, { ...d }, result.logData);
+    btn.textContent = 'Saved!';
+
+  } catch (err) {
+    resDiv.innerHTML = `<div class="error-box">${err.message}</div>`;
+  } finally {
+    setTimeout(() => {
+        if(btn) { btn.disabled = false; btn.textContent = 'Calculate Score'; }
+    }, 2000);
+  }
+}
+
+// --- 6.6 History & Password ---
 function handlePasswordSubmit(e) {
   e.preventDefault();
   if ($('#password-input').value === HISTORY_PASSWORD) {
@@ -719,6 +789,7 @@ document.addEventListener('DOMContentLoaded', () => {
     heparinForm: $('#heparin-form'),
     prophylaxisForm: $('#prophylaxis-form'),
     paduaForm: $('#padua-form'),
+    gcsForm: $('#gcs-form'),
     historySearch: $('#history-search'),
   };
 
@@ -759,6 +830,7 @@ document.addEventListener('DOMContentLoaded', () => {
   ui.heparinForm.onsubmit = handleHeparinSubmit;
   ui.prophylaxisForm.onsubmit = handleProphylaxisSubmit;
   ui.paduaForm.onsubmit = handlePaduaSubmit;
+  if(ui.gcsForm) ui.gcsForm.onsubmit = handleGCSSubmit;
   $('#iv-form').onsubmit = handleIVSubmit;
   ui.passwordForm.onsubmit = handlePasswordSubmit;
   
@@ -773,6 +845,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const term = e.target.value.toLowerCase();
     renderLogs(appState.historyLogs.filter(l => l.patient_name.toLowerCase().includes(term)));
   };
+
+  // --- Notes Logic ---
+  const notesArea = $('#notes-area');
+  const notesStatus = $('#notes-status');
+  if (notesArea) {
+    notesArea.value = localStorage.getItem('chg_notes') || '';
+    notesArea.oninput = () => {
+      localStorage.setItem('chg_notes', notesArea.value);
+      notesStatus.style.opacity = '1';
+      notesStatus.textContent = 'Saving...';
+      clearTimeout(window.notesTimeout);
+      window.notesTimeout = setTimeout(() => {
+        notesStatus.textContent = 'Saved to device';
+        setTimeout(() => { notesStatus.style.opacity = '0'; }, 2000);
+      }, 800);
+    };
+  }
 
   const savedMode = localStorage.getItem('darkMode');
   if (savedMode === 'true') document.body.classList.add('dark');
