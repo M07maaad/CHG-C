@@ -7,6 +7,7 @@
 <style>
 :root{--bg:#0d1117;--card:#161b22;--line:#26303d;--txt:#e6edf3;--muted:#8b98a9;--ok:#2ea043;--warn:#d29922;--bad:#f85149;--acc:#2f81f7}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
 .wrap{max-width:1100px;margin:0 auto;padding:18px}
 .topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
@@ -108,7 +109,7 @@ button:disabled{opacity:.55;cursor:default}
 <script>
 (function(){
   var $=function(id){return document.getElementById(id);};
-  var peer=null,conn=null,questions=null,submitted=false,lastAnswers={};
+  var peer=null,conn=null,questions=null,submitted=false,lastAnswers={},seen={};
   function peerIdFor(code){return 'instx-'+String(code).toLowerCase();}
   function fmt(s){var m=Math.floor(s/60),r=s%60;return (m<10?'0':'')+m+':'+(r<10?'0':'')+r;}
   function setConn(txt,cls){$('dotConn').className='dot '+(cls||'');$('txtConn').textContent=txt;}
@@ -153,15 +154,15 @@ button:disabled{opacity:.55;cursor:default}
     state.textContent='لايف';
     var track=stream.getVideoTracks()[0];
     if(track){track.onended=function(){v.hidden=true;empty.hidden=false;state.textContent='وقفت';addLog(kind==='screen'?'مشاركة الشاشة وقفت':'الكاميرا اتقفلت');};}
-    addLog(kind==='screen'?'وصلت شاشة الطالب':'وصلت كاميرا الطالب');
+    if(!seen[kind]){seen[kind]=true;addLog(kind==='screen'?'وصلت شاشة الطالب':'وصلت كاميرا الطالب');}
   }
 
   function onData(d){
     if(!d||!d.type){return;}
     if(d.type==='exam'){
+      if(!questions){addLog('الطالب بدأ الامتحان');}
       questions=d.questions||null;
-      renderAnswers({});
-      addLog('الطالب بدأ الامتحان');
+      renderAnswers(lastAnswers);
     }
     if(d.type==='state'){
       $('pillName').textContent='الطالب: '+(d.name||'—');

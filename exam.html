@@ -7,6 +7,7 @@
 <style>
 :root{--bg:#0d1117;--card:#161b22;--line:#26303d;--txt:#e6edf3;--muted:#8b98a9;--ok:#2ea043;--warn:#d29922;--bad:#f85149;--acc:#2f81f7}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
 .wrap{max-width:900px;margin:0 auto;padding:18px}
 .topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
@@ -110,7 +111,7 @@ p.qtext{color:var(--txt);font-size:15px;margin:0 0 10px}
     {q:'عدد أضلاع المثلث؟',options:['٢','٣','٤','٥'],a:1}
   ];
   var state={name:'',code:'',answers:{},events:[],startedAt:0,submitted:false,timer:null};
-  var peer=null,conns=[],camStream=null,screenStream=null,lastEvent={},nudgeTimer=null;
+  var peer=null,conns=[],camStream=null,screenStream=null,lastEvent={},nudgeTimer=null,calledPeers={};
 
   function newCode(){var chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',s='';for(var i=0;i<6;i++){s+=chars[Math.floor(Math.random()*chars.length)];}return s;}
   function peerIdFor(code){return 'instx-'+String(code).toLowerCase();}
@@ -200,15 +201,20 @@ p.qtext{color:var(--txt);font-size:15px;margin:0 0 10px}
     nudgeTimer=setTimeout(function(){b.hidden=true;},8000);
     logEvent('nudge','وصلتني رسالة من المراقب');
   }
-  function makeCalls(pid){
+  function makeCalls(pid,force){
     if(!peer||peer.destroyed){return;}
+    if(calledPeers[pid]&&!force){return;}
+    calledPeers[pid]=true;
     try{if(camStream){peer.call(pid,camStream,{metadata:{kind:'camera'}});}}catch(e){}
     try{if(screenStream){peer.call(pid,screenStream,{metadata:{kind:'screen'}});}}catch(e){}
+  }
+  function examPayload(){
+    return {type:'exam',title:'امتحان تجريبي',questions:QUESTIONS.map(function(q){return {q:q.q,options:q.options};})};
   }
   function attachConn(conn){
     conn.on('data',function(d){
       if(!d||!d.type){return;}
-      if(d.type==='hello'){makeCalls(conn.peer);pushState();}
+      if(d.type==='hello'){makeCalls(conn.peer,true);send(examPayload());pushState();}
       if(d.type==='nudge'){showNudge(d.text||'');}
     });
     conn.on('close',function(){
@@ -225,7 +231,8 @@ p.qtext{color:var(--txt);font-size:15px;margin:0 0 10px}
       attachConn(conn);
       conn.on('open',function(){
         setPill('dotProctor','المراقب متصل','ok');
-        makeCalls(conn.peer);
+        makeCalls(conn.peer,true);
+        send(examPayload());
         pushState();
       });
     });
@@ -252,7 +259,7 @@ p.qtext{color:var(--txt);font-size:15px;margin:0 0 10px}
       screenStream=s;watchTracks();
       setPill('dotScr','الشاشة شغالة','ok');
       $('banner').hidden=true;
-      conns.forEach(function(c){if(c&&c.open){makeCalls(c.peer);}});
+      conns.forEach(function(c){if(c&&c.open){makeCalls(c.peer,true);}});
     }).catch(function(){});
   }
   function startExam(){
