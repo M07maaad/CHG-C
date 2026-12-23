@@ -43,6 +43,7 @@ p.qtext{color:var(--txt);font-size:15px;margin:0 0 10px}
 .log li b{color:var(--warn);font-weight:600}
 .banner{background:#3b2b00;border:1px solid #7a5b00;color:#ffd479;padding:10px;border-radius:10px;font-size:13px;margin:10px 0}
 .selfview{position:fixed;bottom:12px;left:12px;width:120px;border-radius:12px;border:1px solid var(--line);background:#000;transform:scaleX(-1);z-index:40}
+.start-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.start-actions #start{margin-top:0}
 </style>
 </head>
 <body>
@@ -68,7 +69,7 @@ p.qtext{color:var(--txt);font-size:15px;margin:0 0 10px}
       <button class="ghost" id="regen" type="button">كود جديد</button>
     </div>
     <p class="hint">ابعت الكود ده للمراقب عشان يدخل بيه من صفحة المراقب.</p>
-    <button id="start" type="button" style="margin-top:8px">ابدأ الامتحان</button>
+    <div class="start-actions"><button id="start" type="button" style="margin-top:8px">ابدأ الامتحان</button><button class="ghost" id="testCamera" type="button" style="padding:8px 12px;font-size:13px;white-space:nowrap">اختبر الكاميرا</button></div><p id="deviceWarning" class="banner" role="status" aria-live="polite" hidden></p>
     <p id="err" class="err" hidden></p>
   </section>
 
@@ -262,21 +263,108 @@ p.qtext{color:var(--txt);font-size:15px;margin:0 0 10px}
       conns.forEach(function(c){if(c&&c.open){makeCalls(c.peer,true);}});
     }).catch(function(){});
   }
+  var cameraTestStream=null,deviceCheck={camera:null,microphone:null};
+  function errorName(err){return err&&err.name?err.name:'UnknownError';}
+  function showDeviceWarning(text){var e=$('deviceWarning');e.textContent=text||'';e.hidden=!text;}
+  function checkDevices(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices){
+      deviceCheck={camera:null,microphone:null};
+      showDeviceWarning('المتصفح لا يتيح فحص الأجهزة. جرّب Edge أو Chrome بإصدار حديث، وتأكد أن الصفحة مفتوحة عبر HTTPS.');
+      return Promise.resolve(deviceCheck);
+    }
+    return navigator.mediaDevices.enumerateDevices().then(function(devices){
+      deviceCheck={
+        camera:devices.some(function(d){return d.kind==='videoinput';}),
+        microphone:devices.some(function(d){return d.kind==='audioinput';})
+      };
+      var missing=[];
+      if(!deviceCheck.camera){missing.push('كاميرا');}
+      if(!deviceCheck.microphone){missing.push('ميكروفون');}
+      if(missing.length){
+        showDeviceWarning('مش ظاهر '+missing.join(' أو ')+' متاح. تأكد إن ويندوز شايف الجهاز وإن الفيرتشوال بيمرر كاميرا الماك.');
+      }else{showDeviceWarning('');}
+      return deviceCheck;
+    }).catch(function(err){
+      showDeviceWarning('تعذر فحص الكاميرا والميكروفون ('+errorName(err)+'). سيستمر الفحص عند محاولة البدء.');
+      return deviceCheck;
+    });
+  }
+  function mediaErrorMessage(err,stage){
+    var name=errorName(err);
+    var target=stage==='screen'?'مشاركة الشاشة':stage==='camera-test'?'الكاميرا':'الكاميرا أو الميكروفون';
+    var detail='';
+    if(name==='NotAllowedError'){
+      detail='إذن '+target+' مرفوض أو محجوب من إعدادات الموقع أو ويندوز. راجع أذونات Edge وإعدادات الخصوصية.';
+    }else if(name==='NotFoundError'){
+      if(stage==='screen'){
+        detail='لم يتم العثور على شاشة يمكن مشاركتها.';
+      }else{
+        var missing=[];
+        if(deviceCheck.camera===false){missing.push('كاميرا');}
+        if(deviceCheck.microphone===false&&stage!=='camera-test'){missing.push('ميكروفون');}
+        detail='مفيش '+(missing.length?missing.join(' أو '):target)+' متاح. تأكد إن الجهاز ظاهر داخل ويندوز الفيرتشوال.';
+      }
+    }else if(name==='NotReadableError'){
+      detail=stage==='screen'?'تعذر بدء مشاركة الشاشة. ممكن يكون الجهاز مشغول أو إن مشاركة الشاشة غير متاحة داخل الفيرتشوال.':'تعذر تشغيل '+target+'. ممكن يكون الجهاز مشغول بتطبيق تاني، أو كاميرا الماك مش متاحة داخل الفيرتشوال.';
+    }else if(name==='NotSupportedError'){
+      detail='المتصفح أو الجهاز لا يدعم '+target+'. جرّب Edge أو Chrome حديثًا على HTTPS.';
+    }else{
+      detail='تعذر تشغيل '+target+' بسبب خطأ غير متوقع.';
+    }
+    return detail+' ('+name+').';
+  }
+  function stopCameraTest(){
+    var stream=cameraTestStream;
+    cameraTestStream=null;
+    if(stream){stream.getTracks().forEach(function(track){track.stop();});}
+    var button=$('testCamera');
+    if(button){button.disabled=false;button.textContent='اختبر الكاميرا';}
+    if(!camStream){var view=$('selfView');view.srcObject=null;view.hidden=true;setPill('dotCam','الكاميرا','');}
+  }
+  function testCamera(){
+    if(cameraTestStream){stopCameraTest();return;}
+    $('err').hidden=true;
+    var button=$('testCamera');
+    button.disabled=true;
+    $('start').disabled=true;
+    button.textContent='بفحص الكاميرا…';
+    checkDevices().then(function(){
+      if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+        var unsupported=new Error('getUserMedia unavailable');unsupported.name='NotSupportedError';throw unsupported;
+      }
+      return navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480}},audio:false});
+    }).then(function(stream){
+      cameraTestStream=stream;
+      var view=$('selfView');view.srcObject=stream;view.hidden=false;
+      button.disabled=false;button.textContent='إيقاف الاختبار';
+      $('start').disabled=false;
+      setPill('dotCam','اختبار الكاميرا','warn');
+      var track=stream.getVideoTracks()[0];
+      if(track){track.onended=function(){stopCameraTest();};}
+    }).catch(function(err){
+      button.disabled=false;button.textContent='اختبر الكاميرا';
+      $('start').disabled=false;
+      showErr(mediaErrorMessage(err,'camera-test'));
+      setPill('dotCam','تعذر تشغيل الكاميرا','bad');
+    });
+  }
   function startExam(){
     var name=$('name').value.trim();
     var code=$('code').value.trim().toUpperCase();
     if(!name){showErr('اكتب اسمك الأول');return;}
     if(code.length<4){showErr('الكود لازم ٤ حروف على الأقل');return;}
     $('err').hidden=true;
+    var mediaStage='camera';
     $('start').disabled=true;
+    $('testCamera').disabled=true;
     $('start').textContent='بستأذن الكاميرا…';
     state.name=name;state.code=code;
-    navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480}},audio:true}).then(function(cam){
+    checkDevices().then(function(){stopCameraTest();$('testCamera').disabled=true;if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){var unsupported=new Error('getUserMedia unavailable');unsupported.name='NotSupportedError';throw unsupported;}return navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480}},audio:true});}).then(function(cam){
       camStream=cam;
       var sv=$('selfView');sv.srcObject=cam;sv.hidden=false;
       setPill('dotCam','الكاميرا شغالة','ok');
       $('start').textContent='بستأذن مشاركة الشاشة…';
-      return navigator.mediaDevices.getDisplayMedia({video:{frameRate:5},audio:false});
+      mediaStage='screen';if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){var unsupported=new Error('getDisplayMedia unavailable');unsupported.name='NotSupportedError';throw unsupported;}return navigator.mediaDevices.getDisplayMedia({video:{frameRate:5},audio:false});
     }).then(function(scr){
       screenStream=scr;
       setPill('dotScr','الشاشة شغالة','ok');
@@ -300,16 +388,17 @@ p.qtext{color:var(--txt);font-size:15px;margin:0 0 10px}
       window.addEventListener('beforeunload',function(e){if(!state.submitted){e.preventDefault();e.returnValue='';}});
     }).catch(function(err){
       $('start').disabled=false;
+      $('testCamera').disabled=false;
       $('start').textContent='ابدأ الامتحان';
-      var msg='لازم توافق على الكاميرا ومشاركة الشاشة.';
-      if(err&&err.name==='NotAllowedError'){msg='انت رفضت الإذن. جرّب تاني واضغط Allow.';}
-      if(err&&err.name==='NotSupportedError'){msg='المتصفح ده مش بيدعم مشاركة الشاشة — استخدم كمبيوتر عليه Chrome.';}
-      showErr(msg);
+      showErr(mediaErrorMessage(err,mediaStage));
     });
   }
   $('code').value=newCode();
   $('regen').onclick=function(){$('code').value=newCode();};
   $('start').onclick=startExam;
+  $('testCamera').onclick=testCamera;
+  checkDevices();
+  if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener){navigator.mediaDevices.addEventListener('devicechange',checkDevices);}
   $('submit').onclick=function(){doSubmit(false);};
   $('copyCode').onclick=function(){
     var c=state.code;
