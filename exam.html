@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>امتحان تجريبي — كاميرا ومراقبة</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#26303d;--txt:#e6edf3;--muted:#8b98a9;--ok:#2ea043;--warn:#d29922;--bad:#f85149;--acc:#2f81f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:18px}
+.topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.brand{font-weight:700;font-size:18px}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:5px 10px;border-radius:999px;background:#1b2330;border:1px solid var(--line);color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+h1{font-size:19px;margin:0 0 8px}
+h2{font-size:16px;margin:0 0 10px}
+p{color:var(--muted);line-height:1.7;margin:8px 0;font-size:14px}
+label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+input[type=text]{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0a0f16;color:var(--txt);font-size:16px}
+input[type=text]:focus{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:flex;gap:8px}
+.row input{flex:1}
+button{cursor:pointer;border:0;border-radius:10px;padding:12px 18px;font-size:15px;font-weight:600;background:var(--acc);color:#fff}
+button.ghost{background:#1b2330;color:var(--txt);border:1px solid var(--line)}
+button:disabled{opacity:.55;cursor:default}
+.hint{font-size:13px}
+.err{color:var(--bad);font-size:14px}
+.code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:26px;letter-spacing:4px;font-weight:700;direction:ltr;text-align:right}
+.codecard{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lbl{font-size:12px;color:var(--muted);margin-bottom:4px}
+.q{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+p.qtext{color:var(--txt);font-size:15px;margin:0 0 10px}
+.opt{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:9px;border:1px solid transparent;cursor:pointer;font-size:14px;color:var(--txt);margin:0}
+.opt:hover{background:#1b2330}
+.opt input{accent-color:var(--acc);width:18px;height:18px}
+.log{list-style:none;padding:0;margin:0;max-height:220px;overflow:auto}
+.log li{font-size:13px;color:var(--muted);padding:6px 0;border-bottom:1px dashed #1f2937;display:flex;justify-content:space-between;gap:10px}
+.log li b{color:var(--warn);font-weight:600}
+.banner{background:#3b2b00;border:1px solid #7a5b00;color:#ffd479;padding:10px;border-radius:10px;font-size:13px;margin:10px 0}
+.selfview{position:fixed;bottom:12px;left:12px;width:120px;border-radius:12px;border:1px solid var(--line);background:#000;transform:scaleX(-1);z-index:40}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">امتحان تجريبي</div>
+    <div class="pills">
+      <span class="pill"><span class="dot" id="dotProctor"></span><span id="txtProctor">المراقب مش متصل</span></span>
+      <span class="pill"><span class="dot" id="dotCam"></span><span id="txtCam">الكاميرا</span></span>
+      <span class="pill"><span class="dot" id="dotScr"></span><span id="txtScr">الشاشة</span></span>
+      <span class="pill" id="timerPill">05:00</span>
+    </div>
+  </div>
+
+  <section id="setup" class="card">
+    <h1>ابدأ الامتحان</h1>
+    <p>اكتب اسمك، وبعدها الصفحة هتطلب إذن الكاميرا والميكروفون، وبعده إذن مشاركة الشاشة. لازم توافق على الاتنين عشان المراقب يشوفك.</p>
+    <label for="name">الاسم</label>
+    <input id="name" type="text" placeholder="مثال: محمد حماد" autocomplete="name">
+    <label for="code">كود الجلسة</label>
+    <div class="row">
+      <input id="code" type="text" value="" placeholder="ABC123" autocapitalize="characters" spellcheck="false">
+      <button class="ghost" id="regen" type="button">كود جديد</button>
+    </div>
+    <p class="hint">ابعت الكود ده للمراقب عشان يدخل بيه من صفحة المراقب.</p>
+    <button id="start" type="button" style="margin-top:8px">ابدأ الامتحان</button>
+    <p id="err" class="err" hidden></p>
+  </section>
+
+  <section id="exam" hidden>
+    <div class="card codecard">
+      <div>
+        <div class="lbl">كود الجلسة — ابعته للمراقب</div>
+        <div class="code" id="codeOut">—</div>
+      </div>
+      <button class="ghost" id="copyCode" type="button">نسخ</button>
+    </div>
+    <div id="banner" hidden class="banner"></div>
+    <div class="card" id="qcard"></div>
+    <div class="card"><button id="submit" type="button">تسليم</button></div>
+    <div class="card">
+      <div class="lbl">سجل الأحداث — ده اللي المراقب بيشوفه</div>
+      <ul id="log" class="log"></ul>
+    </div>
+  </section>
+
+  <section id="done" hidden>
+    <div class="card">
+      <h1>تم التسليم</h1>
+      <p id="scoreLine"></p>
+      <p class="hint">لو قفلت الصفحة، الاتصال بالمراقب هيقف. سيبها مفتوحة لو عايزه يفضل شايف الكاميرا.</p>
+    </div>
+  </section>
+</div>
+<video id="selfView" class="selfview" muted autoplay playsinline hidden></video>
+<script src="peerjs.min.js"></script>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id);};
+  var DURATION=300;
+  var QUESTIONS=[
+    {q:'٧ × ٨ = كام؟',options:['٥٤','٥٦','٥٨','٦٤'],a:1},
+    {q:'أكبر كوكب في المجموعة الشمسية؟',options:['زحل','المشتري','نبتون','الأرض'],a:1},
+    {q:'وحدة قياس شدة التيار الكهربي؟',options:['الفولت','الأمبير','الأوم','الواط'],a:1},
+    {q:'عاصمة مصر؟',options:['الإسكندرية','الجيزة','القاهرة','طنطا'],a:2},
+    {q:'عدد أضلاع المثلث؟',options:['٢','٣','٤','٥'],a:1}
+  ];
+  var state={name:'',code:'',answers:{},events:[],startedAt:0,submitted:false,timer:null};
+  var peer=null,conns=[],camStream=null,screenStream=null,lastEvent={},nudgeTimer=null;
+
+  function newCode(){var chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',s='';for(var i=0;i<6;i++){s+=chars[Math.floor(Math.random()*chars.length)];}return s;}
+  function peerIdFor(code){return 'instx-'+String(code).toLowerCase();}
+  function fmt(s){var m=Math.floor(s/60),r=s%60;return (m<10?'0':'')+m+':'+(r<10?'0':'')+r;}
+  function setPill(id,txt,cls){
+    $(id).className='dot '+(cls||'');
+    var map={dotProctor:'txtProctor',dotCam:'txtCam',dotScr:'txtScr'};
+    $(map[id]).textContent=txt;
+  }
+  function showErr(msg){var e=$('err');e.textContent=msg;e.hidden=false;}
+
+  function send(obj){for(var i=0;i<conns.length;i++){var c=conns[i];try{if(c&&c.open){c.send(obj);}}catch(e){}}}
+
+  function logEvent(kind,label){
+    var now=Date.now();
+    if(lastEvent[kind]&&now-lastEvent[kind]<1500){return;}
+    lastEvent[kind]=now;
+    state.events.push({kind:kind,label:label,at:now});
+    renderLog();
+    send({type:'event',kind:kind,label:label,at:now});
+  }
+  function renderLog(){
+    var ul=$('log');ul.innerHTML='';
+    var items=state.events.slice(-20).reverse();
+    if(!items.length){ul.innerHTML='<li><span>مفيش أحداث لسه</span></li>';return;}
+    items.forEach(function(ev){
+      var li=document.createElement('li');
+      var t=new Date(ev.at);
+      var hh=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+':'+('0'+t.getSeconds()).slice(-2);
+      li.innerHTML='<span></span><b></b>';
+      li.firstChild.textContent=ev.label;li.lastChild.textContent=hh;
+      ul.appendChild(li);
+    });
+  }
+  function answeredCount(){var n=0;for(var k in state.answers){if(state.answers.hasOwnProperty(k)){n++;}}return n;}
+  function pushState(){
+    send({type:'state',name:state.name,code:state.code,answers:state.answers,
+      answered:answeredCount(),total:QUESTIONS.length,
+      elapsed:state.startedAt?Math.floor((Date.now()-state.startedAt)/1000):0,
+      submitted:state.submitted});
+  }
+  function renderQuestions(){
+    var html='<h2>الأسئلة ('+QUESTIONS.length+')</h2>';
+    QUESTIONS.forEach(function(q,i){
+      html+='<div class="q"><p class="qtext">'+(i+1)+'. '+q.q+'</p>';
+      q.options.forEach(function(o,j){
+        html+='<label class="opt"><input type="radio" name="q'+i+'" value="'+j+'" data-q="'+i+'"><span>'+o+'</span></label>';
+      });
+      html+='</div>';
+    });
+    var card=$('qcard');
+    card.innerHTML=html;
+    card.addEventListener('change',function(e){
+      var t=e.target;
+      if(t&&t.dataset&&t.dataset.q!==undefined&&t.dataset.q!==''){
+        state.answers[t.dataset.q]=Number(t.value);
+        updateSubmitLabel();
+        pushState();
+      }
+    });
+  }
+  function updateSubmitLabel(){$('submit').textContent='تسليم ('+answeredCount()+'/'+QUESTIONS.length+')';}
+
+  function tick(){
+    var left=DURATION-Math.floor((Date.now()-state.startedAt)/1000);
+    if(left<=0){$('timerPill').textContent='00:00';doSubmit(true);return;}
+    $('timerPill').textContent=fmt(left);
+    pushState();
+  }
+  function doSubmit(auto){
+    if(state.submitted){return;}
+    state.submitted=true;
+    clearInterval(state.timer);
+    var score=0;
+    QUESTIONS.forEach(function(q,i){if(state.answers[i]===q.a){score++;}});
+    send({type:'submitted',score:score,total:QUESTIONS.length,at:Date.now(),auto:!!auto});
+    $('exam').hidden=true;
+    $('done').hidden=false;
+    $('scoreLine').textContent='نتيجتك: '+score+' من '+QUESTIONS.length+(auto?' — انتهى الوقت':'');
+    $('selfView').hidden=true;
+  }
+  function showNudge(text){
+    var b=$('banner');
+    b.textContent='رسالة من المراقب: '+text;
+    b.hidden=false;
+    clearTimeout(nudgeTimer);
+    nudgeTimer=setTimeout(function(){b.hidden=true;},8000);
+    logEvent('nudge','وصلتني رسالة من المراقب');
+  }
+  function makeCalls(pid){
+    if(!peer||peer.destroyed){return;}
+    try{if(camStream){peer.call(pid,camStream,{metadata:{kind:'camera'}});}}catch(e){}
+    try{if(screenStream){peer.call(pid,screenStream,{metadata:{kind:'screen'}});}}catch(e){}
+  }
+  function attachConn(conn){
+    conn.on('data',function(d){
+      if(!d||!d.type){return;}
+      if(d.type==='hello'){makeCalls(conn.peer);pushState();}
+      if(d.type==='nudge'){showNudge(d.text||'');}
+    });
+    conn.on('close',function(){
+      conns=conns.filter(function(c){return c!==conn;});
+      if(!conns.length){setPill('dotProctor','المراقب مش متصل','');}
+    });
+    conn.on('error',function(){});
+  }
+  function connectPeer(){
+    try{peer=new Peer(peerIdFor(state.code),{debug:1});}catch(e){setPill('dotProctor','تعذر تشغيل الاتصال','bad');return;}
+    peer.on('open',function(){setPill('dotProctor','مستني المراقب يدخل بالكود','warn');});
+    peer.on('connection',function(conn){
+      conns.push(conn);
+      attachConn(conn);
+      conn.on('open',function(){
+        setPill('dotProctor','المراقب متصل','ok');
+        makeCalls(conn.peer);
+        pushState();
+      });
+    });
+    peer.on('error',function(err){
+      var t=err&&err.type?err.type:'';
+      if(t==='unavailable-id'){setPill('dotProctor','الكود مستخدم — دوس كود جديد','bad');}
+      else if(t==='peer-unavailable'){setPill('dotProctor','مستني المراقب','warn');}
+      else if(t==='network'||t==='server-error'||t==='socket-error'){setPill('dotProctor','سيرفر التوصيل مش راضي يرد','bad');}
+    });
+    peer.on('disconnected',function(){try{peer.reconnect();}catch(e){}});
+  }
+  function watchTracks(){
+    if(camStream){var v=camStream.getVideoTracks()[0];if(v){v.onended=function(){setPill('dotCam','الكاميرا اتقفلت','bad');logEvent('camera-off','الكاميرا اتقفلت');};}}
+    if(screenStream){var s=screenStream.getVideoTracks()[0];if(s){s.onended=function(){setPill('dotScr','مشاركة الشاشة وقفت','bad');logEvent('screen-off','مشاركة الشاشة وقفت');showReshare();};}}
+  }
+  function showReshare(){
+    var b=$('banner');
+    b.innerHTML='مشاركة الشاشة وقفت. <button class="ghost" id="reshare" type="button" style="padding:6px 10px;font-size:13px">أعد مشاركة الشاشة</button>';
+    b.hidden=false;
+    $('reshare').onclick=function(){reshare();};
+  }
+  function reshare(){
+    navigator.mediaDevices.getDisplayMedia({video:{frameRate:5},audio:false}).then(function(s){
+      screenStream=s;watchTracks();
+      setPill('dotScr','الشاشة شغالة','ok');
+      $('banner').hidden=true;
+      conns.forEach(function(c){if(c&&c.open){makeCalls(c.peer);}});
+    }).catch(function(){});
+  }
+  function startExam(){
+    var name=$('name').value.trim();
+    var code=$('code').value.trim().toUpperCase();
+    if(!name){showErr('اكتب اسمك الأول');return;}
+    if(code.length<4){showErr('الكود لازم ٤ حروف على الأقل');return;}
+    $('err').hidden=true;
+    $('start').disabled=true;
+    $('start').textContent='بستأذن الكاميرا…';
+    state.name=name;state.code=code;
+    navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480}},audio:true}).then(function(cam){
+      camStream=cam;
+      var sv=$('selfView');sv.srcObject=cam;sv.hidden=false;
+      setPill('dotCam','الكاميرا شغالة','ok');
+      $('start').textContent='بستأذن مشاركة الشاشة…';
+      return navigator.mediaDevices.getDisplayMedia({video:{frameRate:5},audio:false});
+    }).then(function(scr){
+      screenStream=scr;
+      setPill('dotScr','الشاشة شغالة','ok');
+      watchTracks();
+      connectPeer();
+      $('setup').hidden=true;
+      $('exam').hidden=false;
+      $('codeOut').textContent=state.code;
+      renderQuestions();
+      updateSubmitLabel();
+      renderLog();
+      state.startedAt=Date.now();
+      state.timer=setInterval(tick,1000);
+      logEvent('start','بدأ الامتحان');
+      document.addEventListener('visibilitychange',function(){if(document.hidden){logEvent('tab-hidden','خرج من التاب');}});
+      window.addEventListener('blur',function(){logEvent('window-blur','النافذة فقدت التركيز');});
+      document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement){logEvent('fullscreen-exit','خرج من ملء الشاشة');}});
+      document.addEventListener('contextmenu',function(){logEvent('right-click','ضغط كليك يمين');});
+      document.addEventListener('copy',function(){logEvent('copy','حاول ينسخ');});
+      document.addEventListener('paste',function(){logEvent('paste','حاول يلصق');});
+      window.addEventListener('beforeunload',function(e){if(!state.submitted){e.preventDefault();e.returnValue='';}});
+    }).catch(function(err){
+      $('start').disabled=false;
+      $('start').textContent='ابدأ الامتحان';
+      var msg='لازم توافق على الكاميرا ومشاركة الشاشة.';
+      if(err&&err.name==='NotAllowedError'){msg='انت رفضت الإذن. جرّب تاني واضغط Allow.';}
+      if(err&&err.name==='NotSupportedError'){msg='المتصفح ده مش بيدعم مشاركة الشاشة — استخدم كمبيوتر عليه Chrome.';}
+      showErr(msg);
+    });
+  }
+  $('code').value=newCode();
+  $('regen').onclick=function(){$('code').value=newCode();};
+  $('start').onclick=startExam;
+  $('submit').onclick=function(){doSubmit(false);};
+  $('copyCode').onclick=function(){
+    var c=state.code;
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(c).then(function(){$('copyCode').textContent='اتنسخ';setTimeout(function(){$('copyCode').textContent='نسخ';},1500);});
+    }
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>امتحان بكاميرا ومراقب — نسخة تجريبية</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#26303d;--txt:#e6edf3;--muted:#8b98a9;--acc:#2f81f7;--ok:#2ea043;--warn:#d29922}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:24px 18px 60px}
+h1{font-size:23px;margin:0 0 8px}
+p{color:var(--muted);line-height:1.8;font-size:15px;margin:8px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+a.btn{display:block;text-align:center;text-decoration:none;background:var(--acc);color:#fff;padding:14px;border-radius:12px;font-weight:700;font-size:16px;margin:10px 0}
+a.btn.ghost{background:#1b2330;color:var(--txt);border:1px solid var(--line)}
+ol{padding-inline-start:20px;color:var(--muted);line-height:1.9;font-size:14px}
+li{margin:6px 0}
+b{color:var(--txt)}
+.tag{display:inline-block;font-size:12px;padding:4px 9px;border-radius:999px;background:#1b2330;border:1px solid var(--line);color:var(--muted);margin-inline-start:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>امتحان بكاميرا ومراقب <span class="tag">نسخة تجريبية</span></h1>
+  <p>صفحتين شغالين مع بعض: صفحة الطالب بتفتح الكاميرا والميكروفون وتشارك الشاشة، وصفحة المراقب بتشوف الكاميرا والشاشة والإجابات لايف. الاتصال مباشر بين المتصفحين (WebRTC)، ومحتاج بس إن الاتنين يكونوا فاتحين الصفحة في نفس الوقت.</p>
+
+  <div class="card">
+    <a class="btn" href="exam.html">صفحة الطالب — ابدأ امتحان</a>
+    <a class="btn ghost" href="proctor.html">صفحة المراقب</a>
+  </div>
+
+  <div class="card">
+    <b>إزاي تجربها في دقيقة</b>
+    <ol>
+      <li>افتح صفحة الطالب على الكمبيوتر، اكتب اسمك، واضغط ابدأ. وافق على الكاميرا، وبعدها اختار الشاشة اللي هتشاركها.</li>
+      <li>هيظهرلك كود جلسة من ٦ حروف. خده وافتح صفحة المراقب على الموبايل (أو تاب تاني)، اكتب الكود، واضغط دخول.</li>
+      <li>هتلاقي كاميرتك وشاشتك ظاهرين عند المراقب، وأي خروج من التاب أو محاولة نسخ بتتسجل في السجل.</li>
+      <li>جرّب تبعت رسالة من المراقب للطالب — بتظهر في شريط فوق صفحته.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <b>حدود النسخة دي</b>
+    <ol>
+      <li>مفيش سيرفر ولا قاعدة بيانات: الإجابات والنتيجة بيتبعتوا للمراقب لايف ومش متسجلين بعد ما الصفحة تقفل.</li>
+      <li>مفيش تسجيل فيديو للجلسة.</li>
+      <li>مشاركة الشاشة مش شغالة على موبايل iOS — الطالب لازم يكون على كمبيوتر (Chrome أو Edge). المراقب ينفع من الموبايل.</li>
+      <li>المراقبة كلها من المتصفح: خروج من التاب، فقدان التركيز، الخروج من ملء الشاشة، محاولة نسخ أو لصق، وقفل الكاميرا أو الشاشة. مش بتمنع الغش، بس بتسجله.</li>
+      <li>الاتصال بيعدي على سيرفر توجيه عام مجاني (PeerJS) — لو الشبكة مقفولة أو VPN متشدد ممكن الاتصال ميجيش.</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>

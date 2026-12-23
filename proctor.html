@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة المراقب</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#26303d;--txt:#e6edf3;--muted:#8b98a9;--ok:#2ea043;--warn:#d29922;--bad:#f85149;--acc:#2f81f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:18px}
+.topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.brand{font-weight:700;font-size:18px}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:5px 10px;border-radius:999px;background:#1b2330;border:1px solid var(--line);color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+h1{font-size:19px;margin:0 0 8px}
+h2{font-size:15px;margin:0 0 10px;color:var(--txt)}
+p{color:var(--muted);line-height:1.7;margin:8px 0;font-size:14px}
+label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+input[type=text]{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0a0f16;color:var(--txt);font-size:16px}
+.row{display:flex;gap:8px}
+.row input{flex:1}
+button{cursor:pointer;border:0;border-radius:10px;padding:12px 18px;font-size:15px;font-weight:600;background:var(--acc);color:#fff}
+button.ghost{background:#1b2330;color:var(--txt);border:1px solid var(--line)}
+button:disabled{opacity:.55;cursor:default}
+.hint{font-size:13px;color:var(--muted)}
+.err{color:var(--bad);font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.panel{background:#0a0f16;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.panel .head{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line)}
+.panel video{display:block;width:100%;background:#000;aspect-ratio:16/9;object-fit:contain}
+.panel .empty{display:flex;align-items:center;justify-content:center;height:180px;color:var(--muted);font-size:13px}
+.ans{list-style:none;padding:0;margin:0}
+.ans li{padding:9px 0;border-bottom:1px dashed #1f2937;font-size:14px}
+.ans .q{color:var(--muted);font-size:13px;display:block;margin-bottom:3px}
+.ans .v{color:var(--txt)}
+.ans .v.none{color:var(--bad)}
+.log{list-style:none;padding:0;margin:0;max-height:260px;overflow:auto}
+.log li{font-size:13px;color:var(--muted);padding:6px 0;border-bottom:1px dashed #1f2937;display:flex;justify-content:space-between;gap:10px}
+.log li b{color:var(--warn);font-weight:600}
+.big{font-size:15px;color:var(--txt)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">لوحة المراقب</div>
+    <div class="pills">
+      <span class="pill"><span class="dot" id="dotConn"></span><span id="txtConn">مش متصل</span></span>
+      <span class="pill" id="pillName">الطالب: —</span>
+      <span class="pill" id="pillTime">الوقت: —</span>
+    </div>
+  </div>
+
+  <section id="setup" class="card">
+    <h1>ادخل على جلسة امتحان</h1>
+    <p>خد كود الجلسة من صفحة الطالب واكتبه هنا. بعدها هتشوف كاميرته وشاشته لايف، وإجاباته.</p>
+    <label for="code">كود الجلسة</label>
+    <div class="row">
+      <input id="code" type="text" placeholder="ABC123" autocapitalize="characters" spellcheck="false">
+      <button id="join" type="button">دخول</button>
+    </div>
+    <p id="err" class="err" hidden></p>
+  </section>
+
+  <section id="live" hidden>
+    <div class="card">
+      <div class="grid">
+        <div class="panel">
+          <div class="head"><span>كاميرا الطالب</span><span id="camState">—</span></div>
+          <video id="camVideo" autoplay playsinline muted></video>
+          <div class="empty" id="camEmpty">مستني كاميرا الطالب…</div>
+        </div>
+        <div class="panel">
+          <div class="head"><span>شاشة الطالب</span><span id="scrState">—</span></div>
+          <video id="scrVideo" autoplay playsinline muted></video>
+          <div class="empty" id="scrEmpty">مستني مشاركة الشاشة…</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>إجابات الطالب</h2>
+      <p class="hint" id="ansSummary">لسه مفيش إجابات</p>
+      <ul class="ans" id="ansList"></ul>
+    </div>
+
+    <div class="card">
+      <h2>سجل الأحداث</h2>
+      <ul class="log" id="log"></ul>
+    </div>
+
+    <div class="card">
+      <h2>رسالة للطالب</h2>
+      <div class="row">
+        <input id="nudge" type="text" placeholder="مثال: عدّل الكاميرا، أو اقعد في نص الكادر">
+        <button id="sendNudge" type="button">إرسال</button>
+      </div>
+      <p class="hint">الرسالة تظهر للطالب في شريط فوق صفحته.</p>
+    </div>
+  </section>
+</div>
+<script src="peerjs.min.js"></script>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id);};
+  var peer=null,conn=null,questions=null,submitted=false,lastAnswers={};
+  function peerIdFor(code){return 'instx-'+String(code).toLowerCase();}
+  function fmt(s){var m=Math.floor(s/60),r=s%60;return (m<10?'0':'')+m+':'+(r<10?'0':'')+r;}
+  function setConn(txt,cls){$('dotConn').className='dot '+(cls||'');$('txtConn').textContent=txt;}
+  function showErr(m){var e=$('err');e.textContent=m;e.hidden=false;}
+
+  function addLog(label,at){
+    var ul=$('log');
+    var li=document.createElement('li');
+    var t=new Date(at||Date.now());
+    var hh=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+':'+('0'+t.getSeconds()).slice(-2);
+    var a=document.createElement('span');a.textContent=label;
+    var b=document.createElement('b');b.textContent=hh;
+    li.appendChild(a);li.appendChild(b);
+    ul.insertBefore(li,ul.firstChild);
+  }
+
+  function renderAnswers(answers){
+    var ul=$('ansList');
+    if(!questions){return;}
+    ul.innerHTML='';
+    var answered=0;
+    questions.forEach(function(q,i){
+      var li=document.createElement('li');
+      var qs=document.createElement('span');qs.className='q';qs.textContent=(i+1)+'. '+q.q;
+      var vs=document.createElement('span');vs.className='v';
+      var pick=answers?answers[i]:undefined;
+      if(pick===undefined||pick===null){vs.textContent='مفيش إجابة';vs.className='v none';}
+      else{vs.textContent=q.options[pick];answered++;}
+      li.appendChild(qs);li.appendChild(vs);
+      ul.appendChild(li);
+    });
+    $('ansSummary').textContent='جاوب '+answered+' من '+questions.length+(submitted?' — سلّم ✅':'');
+  }
+
+  function attachVideo(kind,stream){
+    var v=kind==='screen'?$('scrVideo'):$('camVideo');
+    var empty=kind==='screen'?$('scrEmpty'):$('camEmpty');
+    var state=kind==='screen'?$('scrState'):$('camState');
+    v.srcObject=stream;
+    v.hidden=false;
+    empty.hidden=true;
+    state.textContent='لايف';
+    var track=stream.getVideoTracks()[0];
+    if(track){track.onended=function(){v.hidden=true;empty.hidden=false;state.textContent='وقفت';addLog(kind==='screen'?'مشاركة الشاشة وقفت':'الكاميرا اتقفلت');};}
+    addLog(kind==='screen'?'وصلت شاشة الطالب':'وصلت كاميرا الطالب');
+  }
+
+  function onData(d){
+    if(!d||!d.type){return;}
+    if(d.type==='exam'){
+      questions=d.questions||null;
+      renderAnswers({});
+      addLog('الطالب بدأ الامتحان');
+    }
+    if(d.type==='state'){
+      $('pillName').textContent='الطالب: '+(d.name||'—');
+      if(d.elapsed!==undefined){$('pillTime').textContent='الوقت: '+fmt(d.elapsed);}
+      if(d.answers){lastAnswers=d.answers;renderAnswers(d.answers);}
+    }
+    if(d.type==='event'){
+      addLog(d.label||d.kind,d.at);
+    }
+    if(d.type==='submitted'){
+      submitted=true;
+      addLog('الطالب سلّم — النتيجة '+d.score+'/'+d.total+(d.auto?' (انتهى الوقت)':''));
+      if(questions){renderAnswers(lastAnswers);}
+    }
+  }
+
+  function join(){
+    var code=$('code').value.trim().toUpperCase();
+    if(code.length<4){showErr('اكتب الكود كامل');return;}
+    $('err').hidden=true;
+    $('join').disabled=true;
+    setConn('بفتح الاتصال…','warn');
+    try{peer=new Peer({debug:1});}catch(e){showErr('المتصفح مش قادر يفتح اتصال');$('join').disabled=false;return;}
+    peer.on('open',function(){
+      conn=peer.connect(peerIdFor(code),{reliable:true});
+      conn.on('open',function(){
+        setConn('متصل بالطالب','ok');
+        $('setup').hidden=true;
+        $('live').hidden=false;
+        conn.send({type:'hello'});
+        addLog('اتصلت بالجلسة '+code);
+      });
+      conn.on('data',onData);
+      conn.on('close',function(){setConn('الاتصال قفل','bad');addLog('الاتصال قفل');});
+      conn.on('error',function(){});
+    });
+    peer.on('call',function(call){
+      var kind=(call.metadata&&call.metadata.kind)||'camera';
+      call.answer();
+      call.on('stream',function(stream){attachVideo(kind,stream);});
+    });
+    peer.on('error',function(err){
+      var t=err&&err.type?err.type:'';
+      if(t==='peer-unavailable'){setConn('مفيش جلسة بالكود ده','bad');showErr('مفيش جلسة بالكود ده — اتأكد إن الطالب فاتح الصفحة وبيشارك.');}
+      else if(t==='network'||t==='server-error'||t==='socket-error'){setConn('سيرفر التوصيل مش راضي يرد','bad');}
+      else{setConn('خطأ: '+t,'bad');}
+      $('join').disabled=false;
+    });
+    peer.on('disconnected',function(){try{peer.reconnect();}catch(e){}});
+  }
+
+  $('join').onclick=join;
+  $('code').addEventListener('keydown',function(e){if(e.key==='Enter'){join();}});
+  $('sendNudge').onclick=function(){
+    var t=$('nudge').value.trim();
+    if(!t||!conn||!conn.open){return;}
+    conn.send({type:'nudge',text:t});
+    addLog('بعثت رسالة للطالب');
+    $('nudge').value='';
+  };
+})();
+</script>
+</body>
+</html>
